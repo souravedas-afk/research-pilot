@@ -3,9 +3,10 @@ import type { Metadata } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Research Pilot | AI Research Workspace",
+  title: "Research Pilot | Intelligent Research Workspace",
   description:
-    "Discover academic papers, understand research with AI, explore citations and manage your research projects.",
+    "Discover academic papers, organize research literature and explore knowledge with Research Pilot.",
+  applicationName: "Research Pilot",
 };
 
 export default function RootLayout({
