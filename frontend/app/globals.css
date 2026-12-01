@@ -1066,3 +1066,314 @@ select:focus-visible {
 
 
 
+
+/* ==========================================
+   DISCOVER PAPERS
+========================================== */
+
+.discover-hero {
+  background: linear-gradient(120deg, #111827, #25364d);
+  border-radius: 16px;
+  padding: 34px;
+  color: white;
+  position: relative;
+  overflow: hidden;
+}
+
+.discover-hero h1 {
+  font-size: clamp(27px, 3vw, 38px);
+  letter-spacing: -1.3px;
+  font-weight: 750;
+  margin: 16px 0 10px;
+}
+
+.discover-hero p {
+  color: #b9c4d3;
+  font-size: 13px;
+  line-height: 1.7;
+}
+
+.discover-search {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  background: white;
+  border: 1px solid #ffffff30;
+  border-radius: 10px;
+  padding: 6px 7px 6px 15px;
+  margin-top: 25px;
+  max-width: 760px;
+}
+
+.discover-search input {
+  min-width: 0;
+  flex: 1;
+  height: 43px;
+  border: 0;
+  outline: none;
+  color: #172033;
+  font-size: 13px;
+  background: transparent;
+}
+
+.discover-search button {
+  height: 41px;
+  padding: 0 19px;
+  border: 0;
+  border-radius: 7px;
+  background: var(--orange);
+  color: white;
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.discover-search button:hover {
+  background: var(--orange-dark);
+}
+
+.discover-layout {
+  display: grid;
+  grid-template-columns: 225px minmax(0, 1fr);
+  gap: 22px;
+  margin-top: 27px;
+  align-items: start;
+}
+
+.discover-filter {
+  padding: 20px;
+  position: sticky;
+  top: 145px;
+}
+
+.filter-heading {
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--navy);
+  margin-bottom: 20px;
+}
+
+.filter-label {
+  display: block;
+  margin: 17px 0 8px;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 750;
+  letter-spacing: .5px;
+}
+
+.filter-select {
+  width: 100%;
+  height: 39px;
+  padding: 0 9px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: white;
+  color: #475569;
+  font-size: 11px;
+  outline: none;
+}
+
+.filter-select:focus {
+  border-color: #fdba74;
+}
+
+.filter-reset {
+  width: 100%;
+  margin-top: 19px;
+  padding: 10px;
+  border: 1px solid var(--border);
+  background: white;
+  color: #64748b;
+  border-radius: 7px;
+  font-size: 11px;
+  font-weight: 650;
+}
+
+.filter-reset:hover {
+  color: var(--orange-dark);
+  border-color: #fdba74;
+}
+
+.discover-results {
+  min-width: 0;
+}
+
+.discover-results-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 15px;
+  flex-wrap: wrap;
+}
+
+.paper-card {
+  padding: 21px;
+  margin-bottom: 13px;
+  transition: .2s;
+}
+
+.paper-card:hover {
+  border-color: #fdc38f;
+  box-shadow: 0 8px 24px #0f172a08;
+}
+
+.paper-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.paper-badge {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 5px;
+  padding: 5px 8px;
+  font-size: 9px;
+  font-weight: 700;
+  background: #fff1e7;
+  color: #c2410c;
+}
+
+.paper-badge.neutral {
+  background: #f1f5f9;
+  color: #64748b;
+}
+
+.paper-title {
+  display: block;
+  margin-top: 13px;
+  font-size: 15px;
+  line-height: 1.5;
+  font-weight: 750;
+  color: #1e293b;
+}
+
+.paper-title:hover {
+  color: var(--orange-dark);
+}
+
+.paper-authors {
+  margin-top: 8px;
+  color: #64748b;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.paper-abstract {
+  margin-top: 11px;
+  color: #7c8799;
+  font-size: 11px;
+  line-height: 1.8;
+}
+
+.paper-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid #edf0f4;
+  padding-top: 13px;
+  margin-top: 15px;
+}
+
+.paper-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.paper-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: white;
+  color: #64748b;
+  font-size: 10px;
+  font-weight: 650;
+}
+
+.paper-action:hover,
+.paper-action.saved {
+  border-color: #fdba74;
+  color: var(--orange-dark);
+  background: #fff7ed;
+}
+
+.discover-empty {
+  padding: 55px 20px;
+  text-align: center;
+}
+
+.discover-empty-icon {
+  width: 50px;
+  height: 50px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 15px;
+  background: #fff1e7;
+  color: var(--orange);
+  border-radius: 13px;
+}
+
+.discover-status {
+  color: #94a3b8;
+  font-size: 11px;
+  line-height: 1.6;
+}
+
+.discover-pagination {
+  display: flex;
+  justify-content: center;
+  gap: 9px;
+  margin-top: 20px;
+}
+
+@media(max-width:800px) {
+  .discover-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .discover-filter {
+    position: static;
+  }
+
+  .discover-filter-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 12px;
+  }
+}
+
+@media(max-width:520px) {
+  .discover-hero {
+    padding: 23px 18px;
+  }
+
+  .discover-search {
+    gap: 6px;
+    padding-left: 10px;
+  }
+
+  .discover-search input {
+    font-size: 11px;
+  }
+
+  .discover-search button {
+    padding: 0 11px;
+    font-size: 10px;
+  }
+
+  .paper-card {
+    padding: 16px;
+  }
+
+  .paper-title {
+    font-size: 13px;
+  }
+}
