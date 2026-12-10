@@ -1,8 +1,10 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useAuth } from "@/context/AuthContext";
 import {
   Atom,
   Search,
@@ -26,6 +28,8 @@ import {
   Activity,
   FileText,
   X,
+  LogOut,
+  UserRound,
   Menu,
   CheckCircle2,
 } from "lucide-react";
@@ -44,7 +48,7 @@ const navigation = [
   { label: "Discover", icon: Compass, href: "/discover" },
   { label: "My Library", icon: Library, href: "/library" },
   { label: "AI Research Studio", icon: Sparkles, href: "/assistant" },
-  { label: "Knowledge Graph", icon: Network, href: "/citations" },
+  { label: "Interactive Citation Network Visualization", icon: Network, href: "/citations" },
   { label: "Compare Papers", icon: GitCompareArrows, href: "/compare" },
   { label: "Feasibility Lab", icon: FlaskConical, href: "/feasibility" },
   { label: "Team", icon: Users, href: "/workspace" },
@@ -84,6 +88,31 @@ const chartData = {
 };
 
 export default function Dashboard() {
+  const router = useRouter();
+
+  const {
+    user,
+    loading,
+    isGuest,
+    logout,
+    exitGuestMode,
+  } = useAuth();
+
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+
+  const displayName = isGuest
+    ? "Guest Researcher"
+    : user?.displayName || user?.email?.split("@")[0] || "Researcher";
+
+  const initials = isGuest
+    ? "G"
+    : displayName
+        .split(/\s+/)
+        .map((part) => part[0])
+        .join("")
+        .slice(0, 2)
+        .toUpperCase();
+
   const [projects, setProjects] = useState(initialProjects);
   const [search, setSearch] = useState("");
   const [range, setRange] = useState<"7D" | "30D" | "90D">("7D");
@@ -92,6 +121,14 @@ export default function Dashboard() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [projectName, setProjectName] = useState("");
   const [category, setCategory] = useState("General Research");
+
+useEffect(() => {
+  if (!loading && !user && !isGuest) {
+    router.replace("/login");
+  }
+}, [loading, user, isGuest, router]);
+
+  
 
   const filteredProjects = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -122,6 +159,23 @@ export default function Dashboard() {
     setCategory("General Research");
     setModalOpen(false);
   }
+
+if (loading || (!user && !isGuest)) {
+  return (
+    <main
+      style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        background: "#f6f7f9",
+        color: "#172033",
+        fontFamily: "Arial, sans-serif",
+      }}
+    >
+      Loading Research Pilot...
+    </main>
+  );
+}
 
   return (
     <main>
@@ -160,13 +214,65 @@ export default function Dashboard() {
             <span className="notification-dot" />
           </button>
 
-          <button className="profile-button">
-            <div className="avatar">SD</div>
-            <span className="hidden sm:inline text-xs font-semibold">
-              Sourave
-            </span>
-            <ChevronDown size={14} />
-          </button>
+          
+<div className="profile-wrapper">
+  <button
+    className="profile-button"
+    onClick={() => setProfileMenuOpen(!profileMenuOpen)}
+    aria-expanded={profileMenuOpen}
+    aria-label="Open account menu"
+  >
+    <div className="avatar">{initials}</div>
+
+    <span className="hidden sm:inline text-xs font-semibold">
+      {displayName}
+    </span>
+
+    <ChevronDown size={14} />
+  </button>
+
+  {profileMenuOpen && (
+    <div className="profile-dropdown">
+      <div className="profile-dropdown-info">
+        <strong>{displayName}</strong>
+        <span>
+          {isGuest ? "Guest access" : user?.email}
+        </span>
+      </div>
+
+      <div className="profile-dropdown-divider" />
+
+      <button
+        className="profile-dropdown-action"
+        onClick={async () => {
+          setProfileMenuOpen(false);
+
+          if (isGuest) {
+            exitGuestMode();
+          } else {
+            await logout();
+          }
+
+          router.replace("/login");
+        }}
+      >
+        <LogOut size={16} />
+        {isGuest ? "Exit Guest" : "Logout"}
+      </button>
+
+      {isGuest && (
+        <Link
+          href="/login"
+          className="profile-dropdown-action"
+        >
+          <UserRound size={16} />
+          Sign in to your account
+        </Link>
+      )}
+    </div>
+  )}
+</div>
+
         </div>
       </header>
 

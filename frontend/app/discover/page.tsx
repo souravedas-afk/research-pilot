@@ -21,6 +21,9 @@ type Paper = {
   url: string;
   journal: string;
   topics: string[];
+  citationCount: number;
+  isOpenAccess: boolean;
+  publicationType: string;
 };
 
 const navigation = [
@@ -68,6 +71,8 @@ export default function DiscoverPage() {
   const [hasSearched, setHasSearched] = useState(false);
   const [saved, setSaved] = useState<string[]>([]);
   const [page, setPage] = useState(1);
+  const [totalResults, setTotalResults] = useState(0);
+  const [selectedPaper, setSelectedPaper] = useState<Paper | null>(null);
 
   const searchPapers = useCallback(async (searchTerm: string, pageNumber = 1) => {
     if (!searchTerm.trim()) {
@@ -86,7 +91,7 @@ export default function DiscoverPage() {
         search: searchTerm,
         "per-page": "15",
         page: String(pageNumber),
-        select: "id,doi,title,publication_year,authorships,abstract_inverted_index,primary_location,locations,biblio",
+        select: "id,doi,title,publication_year,authorships,abstract_inverted_index,primary_location,locations,biblio,cited_by_count,open_access,type",
       });
 
       if (year !== "all") {
@@ -116,19 +121,23 @@ export default function DiscoverPage() {
           "Publication source unavailable";
 
         return {
-          id: item.id,
-          title: item.title || "Untitled publication",
-          authors: formatAuthors(item.authorships),
-          year: item.publication_year || null,
-          abstract: reconstructAbstract(item.abstract_inverted_index),
-          doi: item.doi || null,
-          url: item.doi || item.id,
-          journal,
-          topics: [],
-        };
+  id: item.id,
+  title: item.title || "Untitled publication",
+  authors: formatAuthors(item.authorships),
+  year: item.publication_year || null,
+  abstract: reconstructAbstract(item.abstract_inverted_index),
+  doi: item.doi || null,
+  url: item.doi || item.id,
+  journal,
+  topics: [],
+  citationCount: item.cited_by_count ?? 0,
+  isOpenAccess: item.open_access?.is_oa ?? false,
+  publicationType: item.type || "Publication type unavailable",
+};
       });
 
       setPapers(formatted);
+      setTotalResults(data.meta?.count ?? formatted.length);
     } catch (err) {
       setError(
         err instanceof Error
@@ -457,13 +466,22 @@ export default function DiscoverPage() {
             {!loading && !error && visiblePapers.map(paper => (
               <article key={paper.id} className="card paper-card">
                 <div className="paper-badges">
-                  <span className="paper-badge">
-                    {paper.year || "Year unavailable"}
-                  </span>
-                  <span className="paper-badge neutral">
-                    Academic publication
-                  </span>
-                </div>
+  <span className="paper-badge">
+    {paper.year || "Year unavailable"}
+  </span>
+
+  <span className="paper-badge neutral">
+    {paper.publicationType}
+  </span>
+
+  <span className="paper-badge neutral">
+    {paper.isOpenAccess ? "Open Access" : "Access not confirmed"}
+  </span>
+
+  <span className="paper-badge neutral">
+    {paper.citationCount.toLocaleString()} citations
+  </span>
+</div>
 
                 <a
                   href={paper.url}
@@ -507,6 +525,13 @@ export default function DiscoverPage() {
 
                   <div className="paper-actions">
                     <button
+  className="paper-action"
+  onClick={() => setSelectedPaper(paper)}
+>
+  <BookOpen size={13} />
+  View details
+</button>
+                    <button
                       className={`paper-action ${
                         saved.includes(paper.id) ? "saved" : ""
                       }`}
@@ -533,6 +558,143 @@ export default function DiscoverPage() {
               </article>
             ))}
 
+{selectedPaper && (
+  <div
+    className="paper-modal-backdrop"
+    onMouseDown={(e) => {
+      if (e.target === e.currentTarget) {
+        setSelectedPaper(null);
+      }
+    }}
+  >
+    <div
+      className="paper-details-modal"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="paper-details-title"
+    >
+      <div className="paper-details-header">
+        <div>
+          <span className="section-label">
+            ACADEMIC PUBLICATION
+          </span>
+
+          <h2 id="paper-details-title">
+            Paper Details
+          </h2>
+        </div>
+
+        <button
+          type="button"
+          className="icon-button"
+          onClick={() => setSelectedPaper(null)}
+          aria-label="Close paper details"
+        >
+          <X size={18} />
+        </button>
+      </div>
+
+      <div className="paper-details-body">
+        <div className="paper-badges">
+          <span className="paper-badge">
+            {selectedPaper.year || "Year unavailable"}
+          </span>
+
+          <span className="paper-badge neutral">
+            Academic publication
+          </span>
+        </div>
+
+        <h3 className="paper-details-title">
+          {selectedPaper.title}
+        </h3>
+
+        <div className="paper-details-section">
+          <h4>Authors</h4>
+          <p>
+            {selectedPaper.authors.length
+              ? selectedPaper.authors.join(", ")
+              : "Author information unavailable"}
+          </p>
+        </div>
+
+        <div className="paper-details-section">
+          <h4>Publication source</h4>
+          <p>{selectedPaper.journal}</p>
+        </div>
+        <div className="paper-details-section">
+  <h4>Research impact information</h4>
+
+  <p>
+    Citation count:{" "}
+    {selectedPaper.citationCount.toLocaleString()}
+  </p>
+
+  <p>
+    Open Access:{" "}
+    {selectedPaper.isOpenAccess
+      ? "Yes, identified by OpenAlex"
+      : "Not identified as Open Access by OpenAlex"}
+  </p>
+
+  <p>
+    Publication type: {selectedPaper.publicationType}
+  </p>
+</div>
+
+        <div className="paper-details-section">
+          <h4>Abstract</h4>
+          <p className="paper-full-abstract">
+            {selectedPaper.abstract}
+          </p>
+        </div>
+
+        <div className="paper-details-section">
+          <h4>DOI</h4>
+          <p>
+            {selectedPaper.doi || "DOI unavailable"}
+          </p>
+        </div>
+      </div>
+
+      <div className="paper-details-footer">
+        <button
+          type="button"
+          className="secondary-button"
+          onClick={() => setSelectedPaper(null)}
+        >
+          Close
+        </button>
+
+        <button
+          type="button"
+          className="secondary-button"
+          disabled={!selectedPaper.doi}
+          onClick={() => {
+            if (selectedPaper.doi) {
+              void navigator.clipboard.writeText(
+                selectedPaper.doi
+              );
+            }
+          }}
+        >
+          Copy DOI
+        </button>
+
+        <a
+          href={selectedPaper.url}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="primary-button"
+        >
+          Open publication
+          <ExternalLink size={14} />
+        </a>
+      </div>
+    </div>
+  </div>
+)}
+
             {!loading && !error && hasSearched && visiblePapers.length > 0 && (
               <div className="discover-pagination">
                 <button
@@ -544,15 +706,16 @@ export default function DiscoverPage() {
                 </button>
 
                 <span className="flex items-center px-3 text-xs text-slate-500">
-                  Page {page}
+                  Page {page} of {Math.max(1, Math.ceil(totalResults / 15))}
                 </span>
 
                 <button
-                  className="secondary-button"
-                  onClick={() => searchPapers(submittedQuery, page + 1)}
-                >
-                  Next
-                </button>
+  className="secondary-button"
+  disabled={page >= Math.ceil(totalResults / 15)}
+  onClick={() => searchPapers(submittedQuery, page + 1)}
+>
+  Next
+</button>
               </div>
             )}
 

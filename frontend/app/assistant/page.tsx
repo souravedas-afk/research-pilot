@@ -66,21 +66,143 @@ export default function AssistantPage() {
   const [researchText, setResearchText] = useState("");
   const [file, setFile] = useState<File | null>(null);
   const [notice, setNotice] = useState("");
+  const [isAnalyzing, setIsAnalyzing] = useState(false);
+const [analysisResult, setAnalysisResult] = useState("");
+const [analysisError, setAnalysisError] = useState("");
 
   const activeTool = tools.find(tool => tool.id === selectedTool)!;
 
-  function handlePrepare(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
+  
+async function handlePrepare(e: React.FormEvent<HTMLFormElement>) {
+  e.preventDefault();
 
-    if (!researchText.trim() && !file) {
-      setNotice("Please enter research text or select a document first.");
-      return;
+  if (!researchText.trim()) {
+    setNotice(
+      file
+        ? "Document text extraction is not connected yet. Please paste the research text into the text area."
+        : "Please enter your research text or research question first."
+    );
+    return;
+  }
+
+  setNotice("");
+  setAnalysisError("");
+  setAnalysisResult("");
+  setIsAnalyzing(true);
+
+  const instructions: Record<string, string> = {
+    summary:
+      "Create a comprehensive academic paper summary. Include research objectives, background, methodology, major findings, conclusions and limitations.",
+
+    concept:
+      "Explain the academic concepts in the supplied text clearly. Define technical terms and provide relevant examples.",
+
+    methodology:
+      "Extract the research methodology. Identify research design, approach, data sources, sampling, participants, instruments, analysis techniques and limitations. Do not invent missing information.",
+
+    findings:
+      "Extract and organize the key findings, results, conclusions and implications. Distinguish reported findings from interpretations.",
+
+    gaps:
+      "Identify potential research gaps based on the supplied text. Examine limitations, unexplored areas, methodological weaknesses and future research directions. Distinguish explicit limitations from your own inferred research opportunities.",
+
+    questions:
+      "Generate relevant, academically useful research questions based on the supplied text. Include a mixture of broad and specific questions and explain their research relevance.",
+  };
+
+  
+
+const prompt = `
+You are Research Pilot, an advanced academic research assistant.
+
+Selected tool: ${activeTool.name}
+
+Task:
+${instructions[selectedTool]}
+
+GENERAL INSTRUCTIONS:
+- Provide meaningful, detailed academic analysis.
+- Use professional university-level academic language.
+- Organize answers with clear headings and subheadings.
+- Use bullet points and numbered sections where appropriate.
+- Avoid unnecessary repetition and irrelevant explanations.
+- Never invent facts, statistics, findings or references.
+- Clearly distinguish unavailable information from actual findings.
+- Adjust the answer length according to the selected tool.
+
+PAPER SUMMARIZER:
+Prepare a comprehensive academic summary of approximately 250-350 words when the source material supports it.
+
+Include:
+1. Research Background
+2. Research Objectives
+3. Research Methodology
+4. Key Findings
+5. Conclusion
+6. Research Limitations
+
+Explain the important points rather than simply listing them.
+Do not invent findings or conclusions absent from the source.
+
+CONCEPT EXPLAINER:
+Provide detailed but understandable explanations, definitions and relevant examples.
+
+METHODOLOGY EXTRACTOR:
+Use these sections:
+1. Research Design
+2. Research Approach
+3. Sample and Participants
+4. Data Collection
+5. Data Analysis
+6. Missing Methodological Information
+
+Target approximately 150-220 words when supported by the source.
+
+KEY FINDINGS:
+Explain the major findings, supporting evidence and implications.
+Target approximately 180-250 words when supported by the source.
+
+RESEARCH GAP FINDER:
+Identify explicit limitations, unexplored areas and potential research opportunities.
+Clearly distinguish stated gaps from inferred opportunities.
+Target approximately 180-250 words.
+
+QUESTION GENERATOR:
+Generate 8-10 relevant academic research questions.
+Group them into suitable research themes.
+
+Research Material:
+${researchText}
+`;
+
+
+
+  try {
+    const response = await fetch("/api/ai/analyze", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ prompt }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(data.error || "AI analysis failed.");
     }
 
-    setNotice(
-      "Your input is ready. AI processing will be enabled after the secure AI backend is connected."
+    setAnalysisResult(data.answer);
+  } catch (error) {
+    setAnalysisError(
+      error instanceof Error
+        ? error.message
+        : "Unable to complete AI analysis."
     );
+  } finally {
+    setIsAnalyzing(false);
   }
+}
 
   return (
     <main>
@@ -301,11 +423,15 @@ export default function AssistantPage() {
                     Secure processing will be configured through the backend.
                   </div>
 
-                  <button type="submit" className="studio-primary-button">
-                    <Sparkles size={15} />
-                    Prepare analysis
-                    <ArrowUpRight size={14} />
-                  </button>
+                  <button
+  type="submit"
+  className="studio-primary-button"
+  disabled={isAnalyzing}
+>
+  <Sparkles size={15} />
+  {isAnalyzing ? "Analyzing..." : "Generate AI Analysis"}
+  <ArrowUpRight size={14} />
+</button>
                 </div>
               </form>
             </section>
@@ -329,11 +455,63 @@ export default function AssistantPage() {
                 {activeTool.description}
               </p>
 
-              <div className="studio-notice">
-                This is currently the interface preview. Real AI analysis
-                and generated results will be activated after connecting
-                the AI provider and backend.
-              </div>
+              
+{isAnalyzing && (
+  <div className="studio-notice" role="status">
+    <div className="flex items-center gap-2">
+      <span className="animate-spin">
+        <Sparkles size={18} />
+      </span>
+      <strong>Qwen3 is analyzing your research...</strong>
+    </div>
+    <p className="mt-2 text-xs">
+      Please wait. This may take some time on your computer.
+    </p>
+  </div>
+)}
+
+{analysisError && (
+  <div
+    className="studio-notice"
+    role="alert"
+    style={{ color: "#dc2626" }}
+  >
+    <strong>Analysis failed</strong>
+    <p className="mt-2">{analysisError}</p>
+  </div>
+)}
+
+{analysisResult && (
+  <div className="mt-5 rounded-xl border border-orange-200 bg-white p-5">
+    <div className="flex items-center justify-between gap-3 mb-4">
+      <div className="flex items-center gap-2">
+        <Sparkles size={19} color="#F97316" />
+        <strong className="text-sm text-slate-800">
+          AI Research Analysis
+        </strong>
+      </div>
+
+      <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
+        Qwen3 4B
+      </span>
+    </div>
+
+    <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">
+      {analysisResult}
+    </div>
+
+    <div className="mt-5 border-t border-slate-100 pt-4">
+      <button
+        type="button"
+        className="paper-action"
+        onClick={() => navigator.clipboard.writeText(analysisResult)}
+      >
+        Copy analysis
+      </button>
+    </div>
+  </div>
+)}
+
             </section>
           </div>
 
