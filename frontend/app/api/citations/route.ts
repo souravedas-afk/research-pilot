@@ -84,7 +84,7 @@ async function openAlexJson<T>(path: string, params?: Record<string, string>) {
     throw new Error(
       response.status === 429
         ? "OpenAlex is receiving too many requests. Please wait a moment and try again."
-        : \`OpenAlex request failed (\${response.status}). \${details.slice(0, 180)}\`
+        : `OpenAlex request failed (${response.status}). ${details.slice(0, 180)}`
     );
   }
 
@@ -94,7 +94,7 @@ async function openAlexJson<T>(path: string, params?: Record<string, string>) {
 async function resolveSeed(query: string): Promise<OpenAlexWork | null> {
   const workId = normalizeWorkId(query);
   if (workId) {
-    return openAlexJson<OpenAlexWork>(\`/works/\${workId}\`, {
+    return openAlexJson<OpenAlexWork>(`/works/${workId}`, {
       select: WORK_FIELDS,
     });
   }
@@ -106,7 +106,7 @@ async function resolveSeed(query: string): Promise<OpenAlexWork | null> {
 
   if (/^10\.\d{4,9}\/\S+$/i.test(doi)) {
     const result = await openAlexJson<{ results?: OpenAlexWork[] }>("/works", {
-      filter: \`doi:https://doi.org/\${doi}\`,
+      filter: `doi:https://doi.org/${doi}`,
       "per-page": "1",
       select: WORK_FIELDS,
     });
@@ -128,7 +128,7 @@ async function fetchCitingWorks(workId: string, limit: number) {
     meta?: { count?: number };
     results?: OpenAlexWork[];
   }>("/works", {
-    filter: \`cites:\${workId}\`,
+    filter: `cites:${workId}`,
     sort: "cited_by_count:desc",
     "per-page": String(limit),
     select: WORK_FIELDS,
@@ -159,7 +159,7 @@ async function fetchReferences(seed: OpenAlexWork, limit: number) {
   }
 
   const worksResult = await openAlexJson<{ results?: OpenAlexWork[] }>("/works", {
-    filter: \`openalex:\${ids.join("|")}\`,
+    filter: `openalex:${ids.join("|")}`,
     "per-page": String(Math.min(ids.length, 100)),
     select: WORK_FIELDS,
   });
@@ -249,7 +249,7 @@ export async function GET(request: Request) {
       const existing = nodes.get(node.id);
       nodes.set(node.id, existing ? { ...existing, kind: "both" } : node);
       edges.push({
-        id: \`reference-\${node.id}\`,
+        id: `reference-${node.id}`,
         source: seedNode.id,
         target: node.id,
         kind: "cites",
@@ -262,7 +262,7 @@ export async function GET(request: Request) {
       const existing = nodes.get(node.id);
       nodes.set(node.id, existing ? { ...existing, kind: "both" } : node);
       edges.push({
-        id: \`citing-\${node.id}\`,
+        id: `citing-${node.id}`,
         source: node.id,
         target: seedNode.id,
         kind: "cited-by",
