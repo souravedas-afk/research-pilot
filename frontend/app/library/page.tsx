@@ -27,7 +27,7 @@ const navigation = [
   { label: "Discover", icon: Compass, href: "/discover" },
   { label: "My Library", icon: Library, href: "/library" },
   { label: "AI Research Studio", icon: Sparkles, href: "/assistant" },
-  { label: "Knowledge Graph", icon: Network, href: "/citations" },
+  { label: "Citation Network", icon: Network, href: "/citations" },
   { label: "Compare Papers", icon: GitCompareArrows, href: "/compare" },
   { label: "Feasibility Lab", icon: FlaskConical, href: "/feasibility" },
   { label: "Team", icon: Users, href: "/workspace" },
