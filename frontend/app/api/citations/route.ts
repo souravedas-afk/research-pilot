@@ -6,7 +6,7 @@ const OPENALEX_URL = "https://api.openalex.org";
 const WORK_FIELDS = [
   "id", "doi", "title", "publication_year", "publication_date",
   "cited_by_count", "authorships", "primary_location", "open_access",
-  "type", "abstract_inverted_index",
+  "type", "abstract_inverted_index", "referenced_works",
 ].join(",");
 
 type OpenAlexWork = {
@@ -21,6 +21,7 @@ type OpenAlexWork = {
   open_access?: { is_oa?: boolean | null } | null;
   type?: string | null;
   abstract_inverted_index?: Record<string, number[]> | null;
+  referenced_works?: string[];
 };
 
 type WorkKind = "seed" | "citing" | "reference" | "both";
@@ -139,28 +140,20 @@ async function fetchCitingWorks(workId: string, limit: number) {
   };
 }
 
-async function fetchReferences(workId: string, limit: number) {
-  const result = await openAlexJson<{
-    references?: Array<{
-      raw_reference_string?: string | null;
-      raw_doi?: string | null;
-      work_id?: string | null;
-    }>;
-  }>(\`/works/\${workId}/references\`);
-
-  const referenceLines = result.references || [];
-  const ids = Array.from(
+async function fetchReferences(seed: OpenAlexWork, limit: number) {
+  const referenceIds = Array.from(
     new Set(
-      referenceLines
-        .map((reference) => normalizeWorkId(reference.work_id))
+      (seed.referenced_works || [])
+        .map((id) => normalizeWorkId(id))
         .filter((id): id is string => Boolean(id))
     )
-  ).slice(0, limit);
+  );
+  const ids = referenceIds.slice(0, limit);
 
   if (!ids.length) {
     return {
       works: [] as OpenAlexWork[],
-      totalLines: referenceLines.length,
+      totalLines: referenceIds.length,
       matchedLines: 0,
     };
   }
@@ -173,7 +166,7 @@ async function fetchReferences(workId: string, limit: number) {
 
   return {
     works: worksResult.results || [],
-    totalLines: referenceLines.length,
+    totalLines: referenceIds.length,
     matchedLines: ids.length,
   };
 }
@@ -231,7 +224,7 @@ export async function GET(request: Request) {
         ? fetchCitingWorks(seedId, limit)
         : Promise.resolve({ works: [] as OpenAlexWork[], total: seed.cited_by_count || 0 }),
       direction !== "citing"
-        ? fetchReferences(seedId, limit)
+        ? fetchReferences(seed, limit)
         : Promise.resolve({
             works: [] as OpenAlexWork[],
             totalLines: 0,
