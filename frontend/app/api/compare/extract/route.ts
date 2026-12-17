@@ -2,6 +2,8 @@
 import { NextResponse } from "next/server";
 import { getDocument } from "pdfjs-dist/legacy/build/pdf.mjs";
 
+
+
 const MAX_FILE_SIZE = 25 * 1024 * 1024;
 const MAX_PAGES = 150;
 const MAX_TEXT_LENGTH = 180000;
@@ -48,11 +50,11 @@ export async function POST(request: Request) {
       );
     }
 
+    // Initialize PDF.js
     loadingTask = getDocument({
-  data: pdfData,
-  useSystemFonts: true,
-  disableFontFace: true,
-});
+      data: pdfData,
+      useSystemFonts: true,
+    });
 
     const pdf = await loadingTask.promise;
 
@@ -73,20 +75,28 @@ export async function POST(request: Request) {
     let totalCharacters = 0;
     let truncated = false;
 
+    // Extract text page by page
     for (
       let pageNumber = 1;
       pageNumber <= pdf.numPages;
       pageNumber++
     ) {
       const page = await pdf.getPage(pageNumber);
-      const content = await page.getTextContent();
 
-      const pageText = content.items
-        .map((item) => ("str" in item ? item.str : ""))
-        .filter(Boolean)
-        .join(" ")
-        .replace(/\s+/g, " ")
-        .trim();
+      let pageText = "";
+
+      try {
+        const content = await page.getTextContent();
+
+        pageText = content.items
+          .map((item) => ("str" in item ? item.str : ""))
+          .filter(Boolean)
+          .join(" ")
+          .replace(/\s+/g, " ")
+          .trim();
+      } finally {
+        page.cleanup();
+      }
 
       const remaining = MAX_TEXT_LENGTH - totalCharacters;
 
@@ -109,6 +119,7 @@ export async function POST(request: Request) {
       totalCharacters += pageText.length;
     }
 
+    // Combine extracted pages
     const extractedText = extractedPages
       .map(
         (page) =>
@@ -116,6 +127,7 @@ export async function POST(request: Request) {
       )
       .join("\n\n");
 
+    // Validate extracted content
     if (extractedText.trim().length < 150) {
       return NextResponse.json(
         {
@@ -129,19 +141,34 @@ export async function POST(request: Request) {
       );
     }
 
+    // Successful extraction
     return NextResponse.json({
       success: true,
-      filename: file.name,
-      pageCount: pdf.numPages,
-      pagesProcessed: extractedPages.length,
+
+      // Frontend-compatible fields
+      fileName: file.name,
+      fileType: "PDF",
+      text: extractedText,
       characterCount: totalCharacters,
+      pageCount: pdf.numPages,
+      pagesRead: extractedPages.length,
       truncated,
+
+      // Additional extraction details
+      filename: file.name,
+      pagesProcessed: extractedPages.length,
       extractedPages,
       extractedText,
+
+      message: truncated
+        ? "PDF extracted successfully. Some content was omitted because of the processing limit."
+        : "PDF text extracted successfully.",
+
       warning: truncated
         ? "The extracted text reached the processing limit. Some content was omitted."
         : null,
     });
+
   } catch (error) {
     console.error("PDF extraction error:", error);
 
@@ -155,9 +182,12 @@ export async function POST(request: Request) {
       },
       { status: 500 }
     );
+
   } finally {
+    // Always release PDF.js resources
     if (loadingTask) {
       await loadingTask.destroy().catch(() => undefined);
     }
   }
 }
+

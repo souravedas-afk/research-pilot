@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-export const dynamic = "force-dynamic";
+
 
 const OPENALEX_URL = "https://api.openalex.org";
 const WORK_FIELDS = [
