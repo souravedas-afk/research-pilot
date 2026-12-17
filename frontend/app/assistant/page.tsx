@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
   Atom, Search, Bell, ChevronDown, LayoutDashboard,
@@ -61,14 +61,182 @@ const tools = [
   },
 ];
 
+type LibraryPaper = {
+  id: string;
+  title: string;
+  authors: string[];
+  year: number | null;
+  abstract: string;
+  doi: string | null;
+  url: string;
+  journal: string;
+  pdfUrl?: string | null;
+};
+
+type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+type ExtractedDocument = {
+  fileName: string;
+  fileType: string;
+  text: string;
+  characterCount: number;
+  pageCount: number | null;
+  pagesRead: number | null;
+  truncated: boolean;
+};
+
 export default function AssistantPage() {
   const [selectedTool, setSelectedTool] = useState("summary");
   const [researchText, setResearchText] = useState("");
   const [file, setFile] = useState<File | null>(null);
+  const [extractedDocument, setExtractedDocument] =
+  useState<ExtractedDocument | null>(null);
+
+const [isExtracting, setIsExtracting] = useState(false);
   const [notice, setNotice] = useState("");
   const [isAnalyzing, setIsAnalyzing] = useState(false);
 const [analysisResult, setAnalysisResult] = useState("");
 const [analysisError, setAnalysisError] = useState("");
+
+const [libraryPapers, setLibraryPapers] = useState<LibraryPaper[]>([]);
+const [selectedPaperId, setSelectedPaperId] = useState("");
+
+const [chatMessages, setChatMessages] = useState<ChatMessage[]>([]);
+const [chatInput, setChatInput] = useState("");
+const [isChatLoading, setIsChatLoading] = useState(false);
+const [chatError, setChatError] = useState("");
+const [librarySearch, setLibrarySearch] = useState("");
+
+
+useEffect(() => {
+  try {
+    const ids: string[] = JSON.parse(
+      localStorage.getItem("research-pilot-saved-papers") || "[]"
+    );
+
+    const paperData: Record<string, LibraryPaper> = JSON.parse(
+      localStorage.getItem("research-pilot-paper-data") || "{}"
+    );
+
+    const savedPapers = ids
+      .map(id => paperData[id])
+      .filter(Boolean);
+
+    setLibraryPapers(savedPapers);
+  } catch (error) {
+    console.error("Unable to load research library:", error);
+    setLibraryPapers([]);
+  }
+}, []);
+
+const selectedPaper = libraryPapers.find(
+  paper => paper.id === selectedPaperId
+) || null;
+
+function handleLibraryPaperChange(paperId: string) {
+  setSelectedPaperId(paperId);
+  setExtractedDocument(null);
+setFile(null);
+setChatMessages([]);
+setChatError("");
+  setChatMessages([]);
+  setChatError("");
+
+  const paper = libraryPapers.find(item => item.id === paperId);
+
+  if (paper) {
+    setResearchText(
+      `Title: ${paper.title}\n` +
+      `Authors: ${paper.authors.join(", ")}\n` +
+      `Year: ${paper.year || "Unavailable"}\n` +
+      `Journal: ${paper.journal || "Unavailable"}\n` +
+      `Abstract:\n${paper.abstract || "No abstract available."}`
+    );
+
+    setFile(null);
+  }
+}
+
+
+
+
+async function handleChatSubmit(
+  e: React.FormEvent<HTMLFormElement>
+) {
+  e.preventDefault();
+
+  const question = chatInput.trim();
+
+  if (
+    !question ||
+    (!selectedPaper && !extractedDocument) ||
+    isChatLoading ||
+    isExtracting
+  ) {
+    return;
+  }
+
+  const userMessage: ChatMessage = {
+    role: "user",
+    content: question,
+  };
+
+  const updatedMessages: ChatMessage[] = [
+    ...chatMessages,
+    userMessage,
+  ].slice(-12);
+
+  setChatMessages(updatedMessages);
+  setChatInput("");
+  setChatError("");
+  setIsChatLoading(true);
+
+  try {
+    const response = await fetch("/api/ai/chat", {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        paper: extractedDocument ? null : selectedPaper,
+        document: extractedDocument || null,
+        messages: updatedMessages,
+      }),
+    });
+
+    const data = await response.json();
+
+    if (!response.ok) {
+      throw new Error(
+        data.error || "Unable to process your question."
+      );
+    }
+
+    const assistantMessage: ChatMessage = {
+      role: "assistant",
+      content: data.answer,
+    };
+
+    setChatMessages(current => [
+      ...current,
+      assistantMessage,
+    ].slice(-12));
+
+  } catch (error) {
+    setChatError(
+      error instanceof Error
+        ? error.message
+        : "Unable to connect to AI."
+    );
+  } finally {
+    setIsChatLoading(false);
+  }
+}
+
+
+
 
   const activeTool = tools.find(tool => tool.id === selectedTool)!;
 
@@ -289,6 +457,249 @@ ${researchText}
 
           <div className="studio-main">
 
+{/* LIBRARY PAPER SELECTOR */}
+<section className="card studio-panel">
+  <div className="eyebrow">
+    <Library size={15} />
+    MY RESEARCH LIBRARY
+  </div>
+
+  <h2 className="studio-panel-title mt-3">
+    Choose your research paper
+  </h2>
+
+  <p className="studio-panel-description">
+    Select a saved academic paper to analyze or discuss
+    with your AI research assistant.
+  </p>
+
+  <input
+    type="search"
+    value={librarySearch}
+    onChange={e => setLibrarySearch(e.target.value)}
+    placeholder="Search saved papers by title or author..."
+    className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm mt-3"
+  />
+
+  <select
+    value={selectedPaperId}
+    onChange={e => handleLibraryPaperChange(e.target.value)}
+    className="w-full rounded-lg border border-slate-200 px-4 py-3 text-sm mt-3 bg-white"
+  >
+    <option value="">Choose a paper from My Library</option>
+
+    {libraryPapers
+      .filter(paper =>
+        `${paper.title} ${paper.authors.join(" ")}`
+          .toLowerCase()
+          .includes(librarySearch.toLowerCase())
+      )
+      .map(paper => (
+        <option key={paper.id} value={paper.id}>
+          {paper.title}
+          {paper.year ? ` (${paper.year})` : ""}
+        </option>
+      ))}
+  </select>
+
+  {libraryPapers.length === 0 && (
+    <p className="mt-3 text-sm text-slate-500">
+      Your library is empty. Save some papers from Discover first.
+    </p>
+  )}
+
+  
+{(selectedPaper || extractedDocument) && (
+  <div className="mt-5 rounded-xl border border-orange-200 bg-orange-50 p-4">
+    <div className="flex items-center gap-2 mb-3">
+      <BookOpen size={18} color="#F97316" />
+      <strong className="text-sm text-slate-800">
+        Selected research source
+      </strong>
+    </div>
+
+    {selectedPaper ? (
+      <>
+        <h3 className="font-bold text-base text-slate-900">
+          {selectedPaper.title}
+        </h3>
+
+        <p className="mt-2 text-xs text-slate-600">
+          {selectedPaper.authors.join(", ")}
+        </p>
+
+        <p className="mt-2 text-xs text-slate-500">
+          {selectedPaper.year || "Year unavailable"}
+          {" · "}
+          {selectedPaper.journal || "Journal unavailable"}
+        </p>
+
+        <span className="inline-block mt-3 rounded-full bg-white px-3 py-1 text-xs text-orange-700">
+          {selectedPaper.abstract
+            ? "Abstract and metadata available"
+            : "Metadata only"}
+        </span>
+      </>
+    ) : extractedDocument ? (
+      <>
+        <h3 className="font-bold text-base text-slate-900">
+          {extractedDocument.fileName}
+        </h3>
+
+        <p className="mt-2 text-xs text-slate-600">
+          {extractedDocument.fileType} document
+          {" · "}
+          {extractedDocument.characterCount.toLocaleString()} characters
+        </p>
+
+        <span className="inline-block mt-3 rounded-full bg-white px-3 py-1 text-xs text-green-700">
+          Document text extracted successfully
+        </span>
+      </>
+    ) : null}
+  </div>
+)}
+
+</section>
+
+{/* PAPER-BASED AI CHATBOX */}
+{(selectedPaper || extractedDocument) && (
+  <section className="card studio-panel mt-5">
+    <div className="flex items-center justify-between gap-3">
+      <div>
+        <div className="eyebrow">
+          <Sparkles size={15} />
+          PAPER AI ASSISTANT
+        </div>
+
+        <h2 className="studio-panel-title mt-3">
+          Ask anything about this paper
+        </h2>
+
+        <p className="studio-panel-description">
+          Discuss concepts, methodology, findings and research
+          implications with your AI assistant.
+        </p>
+      </div>
+
+      <BrainCircuit size={28} color="#F97316" />
+    </div>
+
+    <div className="mt-5 flex flex-wrap gap-2">
+      {[
+        "Summarize this paper",
+        "Explain its methodology",
+        "What are the key findings?",
+        "Identify research limitations"
+      ].map(question => (
+        <button
+          key={question}
+          type="button"
+          disabled={isChatLoading}
+          onClick={() => setChatInput(question)}
+          className="rounded-full border border-orange-200 px-3 py-2 text-xs text-orange-700 hover:bg-orange-50 disabled:opacity-50"
+        >
+          {question}
+        </button>
+      ))}
+    </div>
+
+    <div
+      className="mt-5 rounded-xl border border-slate-200 bg-slate-50 p-4 space-y-4 overflow-y-auto"
+      style={{ minHeight: 220, maxHeight: 430 }}
+    >
+      {chatMessages.length === 0 && (
+        <div className="text-center py-12">
+          <BrainCircuit
+            size={35}
+            className="mx-auto mb-3 text-orange-400"
+          />
+
+          <h3 className="font-semibold text-slate-700">
+            Your research conversation starts here
+          </h3>
+
+          <p className="text-xs text-slate-500 mt-2">
+            Ask a question about the selected research paper.
+          </p>
+        </div>
+      )}
+
+      {chatMessages.map((message, index) => (
+        <div
+          key={`${index}-${message.role}`}
+          className={`flex ${
+            message.role === "user"
+              ? "justify-end"
+              : "justify-start"
+          }`}
+        >
+          <div
+            className={`max-w-[90%] rounded-xl px-4 py-3 text-sm leading-7 whitespace-pre-wrap break-words ${
+              message.role === "user"
+                ? "bg-orange-500 text-white"
+                : "bg-white border border-slate-200 text-slate-800"
+            }`}
+          >
+            {message.content}
+          </div>
+        </div>
+      ))}
+
+      {isChatLoading && (
+        <div className="text-sm text-slate-500 animate-pulse">
+          Research Pilot AI is thinking...
+        </div>
+      )}
+    </div>
+
+    {chatError && (
+      <div className="mt-3 text-sm text-red-600" role="alert">
+        {chatError}
+      </div>
+    )}
+
+    <form onSubmit={handleChatSubmit} className="mt-4">
+      <div className="flex gap-2 items-center">
+        <input
+          value={chatInput}
+          onChange={e => setChatInput(e.target.value)}
+          placeholder="Ask anything about this paper..."
+          className="flex-1 min-w-0 rounded-lg border border-slate-200 px-4 py-3 text-sm"
+          disabled={isChatLoading}
+        />
+
+        <button
+          type="submit"
+          disabled={!chatInput.trim() || isChatLoading}
+          className="studio-primary-button"
+        >
+          {isChatLoading ? "Thinking..." : "Send"}
+          <ArrowUpRight size={15} />
+                </button>
+      </div>
+    </form>
+
+    <div className="flex justify-between items-center mt-4 gap-3">
+      <span className="text-xs text-slate-400">
+        Powered by Research Pilot AI · Qwen3
+      </span>
+
+      <button
+        type="button"
+        onClick={() => {
+          setChatMessages([]);
+          setChatError("");
+        }}
+        className="text-xs font-semibold text-orange-600"
+      >
+        Clear conversation
+      </button>
+    </div>
+  </section>
+)}
+
+
             {/* INPUT PANEL */}
             <section className="card studio-panel">
               <div className="eyebrow">
@@ -305,7 +716,10 @@ ${researchText}
                 to prepare your analysis.
               </p>
 
-              <form onSubmit={handlePrepare}>
+              <div>
+
+
+
 
                 <textarea
                   className="studio-input"
@@ -328,26 +742,92 @@ ${researchText}
                   <span>
                     {file
                       ? `${(file.size / 1024 / 1024).toFixed(2)} MB`
-                      : "Select a PDF, DOCX or TXT file"}
+                      : "Select a PDF file (maximum 25 MB)"}
                   </span>
 
                   <input
                     type="file"
-                    accept=".pdf,.docx,.txt"
+                    accept=".pdf,application/pdf"
                     hidden
-                    onChange={e => {
-                      const selected = e.target.files?.[0] || null;
+                    
+onChange={async (e) => {
+  const input = e.currentTarget;
+  const selected = input.files?.[0] || null;
 
-                      if (selected && selected.size > 15 * 1024 * 1024) {
-                        setFile(null);
-                        setNotice("Please select a file smaller than 15 MB.");
-                        e.target.value = "";
-                        return;
-                      }
+  if (!selected) return;
 
-                      setFile(selected);
-                      setNotice("");
-                    }}
+  if (selected.size > 25 * 1024 * 1024) {
+    setFile(null);
+    setExtractedDocument(null);
+    setNotice("Please select a PDF smaller than 25 MB.");
+    input.value = "";
+    return;
+  }
+
+  if (!selected.name.toLowerCase().endsWith(".pdf")) {
+    setNotice("Currently, only PDF files are supported.");
+    input.value = "";
+    return;
+  }
+
+  setFile(selected);
+  setSelectedPaperId("");
+  setExtractedDocument(null);
+  setChatMessages([]);
+  setChatInput("");
+  setChatError("");
+
+  setNotice("Extracting PDF text...");
+  setIsExtracting(true);
+
+  const formData = new FormData();
+  formData.append("file", selected);
+
+  try {
+    const response = await fetch("/api/ai/extract", {
+      method: "POST",
+      body: formData,
+    });
+
+    const data = await response.json();
+
+    if (!response.ok || !data.success) {
+      throw new Error(
+        data.error || "PDF extraction failed."
+      );
+    }
+
+    setExtractedDocument({
+      fileName: data.fileName,
+      fileType: data.fileType,
+      text: data.text,
+      characterCount: data.characterCount,
+      pageCount: data.pageCount,
+      pagesRead: data.pagesRead,
+      truncated: data.truncated,
+    });
+
+    setNotice(
+      data.message || "PDF extracted successfully."
+    );
+
+  } catch (error) {
+    setFile(null);
+    setExtractedDocument(null);
+
+    setNotice(
+      error instanceof Error
+        ? error.message
+        : "Unable to extract PDF text."
+    );
+
+    input.value = "";
+
+  } finally {
+    setIsExtracting(false);
+  }
+}}
+
                   />
                 </label>
 
@@ -368,151 +848,11 @@ ${researchText}
                       <X size={16} />
                     </button>
                   </div>
-                )}
+                                                )}
 
-                {/* SELECT TOOL */}
-                <div className="mt-6">
-                  <h3 className="studio-panel-title">
-                    Choose your research tool
-                  </h3>
-
-                  <p className="studio-panel-description">
-                    Select the type of analysis you want to prepare.
-                  </p>
-
-                  <div className="studio-tool-grid">
-                    {tools.map(tool => {
-                      const Icon = tool.icon;
-
-                      return (
-                        <button
-                          key={tool.id}
-                          type="button"
-                          onClick={() => setSelectedTool(tool.id)}
-                          className={`studio-tool ${
-                            selectedTool === tool.id ? "selected" : ""
-                          }`}
-                        >
-                          <div className="studio-tool-icon">
-                            <Icon size={18} />
-                          </div>
-
-                          <div>
-                            <div className="studio-tool-name">
-                              {tool.name}
-                            </div>
-                            <div className="studio-tool-description">
-                              {tool.description}
-                            </div>
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {notice && (
-                  <div className="studio-notice" role="status">
-                    {notice}
-                  </div>
-                )}
-
-                <div className="studio-submit">
-                  <div className="flex items-center gap-2 text-[10px] text-slate-400">
-                    <ShieldCheck size={15} color="#16A34A" />
-                    Secure processing will be configured through the backend.
-                  </div>
-
-                  <button
-  type="submit"
-  className="studio-primary-button"
-  disabled={isAnalyzing}
->
-  <Sparkles size={15} />
-  {isAnalyzing ? "Analyzing..." : "Generate AI Analysis"}
-  <ArrowUpRight size={14} />
-</button>
-                </div>
-              </form>
-            </section>
-
-            {/* SELECTED TOOL */}
-            <section className="card studio-panel">
-              <div className="flex items-center gap-3">
-                <div className="stat-icon orange-bg">
-                  <activeTool.icon size={21} />
-                </div>
-
-                <div>
-                  <p className="section-label">SELECTED RESEARCH TOOL</p>
-                  <h3 className="studio-panel-title">
-                    {activeTool.name}
-                  </h3>
-                </div>
               </div>
-
-              <p className="studio-panel-description mt-4">
-                {activeTool.description}
-              </p>
-
-              
-{isAnalyzing && (
-  <div className="studio-notice" role="status">
-    <div className="flex items-center gap-2">
-      <span className="animate-spin">
-        <Sparkles size={18} />
-      </span>
-      <strong>Qwen3 is analyzing your research...</strong>
-    </div>
-    <p className="mt-2 text-xs">
-      Please wait. This may take some time on your computer.
-    </p>
-  </div>
-)}
-
-{analysisError && (
-  <div
-    className="studio-notice"
-    role="alert"
-    style={{ color: "#dc2626" }}
-  >
-    <strong>Analysis failed</strong>
-    <p className="mt-2">{analysisError}</p>
-  </div>
-)}
-
-{analysisResult && (
-  <div className="mt-5 rounded-xl border border-orange-200 bg-white p-5">
-    <div className="flex items-center justify-between gap-3 mb-4">
-      <div className="flex items-center gap-2">
-        <Sparkles size={19} color="#F97316" />
-        <strong className="text-sm text-slate-800">
-          AI Research Analysis
-        </strong>
-      </div>
-
-      <span className="rounded-full bg-orange-50 px-3 py-1 text-xs font-semibold text-orange-700">
-        Qwen3 4B
-      </span>
-    </div>
-
-    <div className="whitespace-pre-wrap break-words text-sm leading-7 text-slate-800">
-      {analysisResult}
-    </div>
-
-    <div className="mt-5 border-t border-slate-100 pt-4">
-      <button
-        type="button"
-        className="paper-action"
-        onClick={() => navigator.clipboard.writeText(analysisResult)}
-      >
-        Copy analysis
-      </button>
-    </div>
-  </div>
-)}
-
             </section>
+
           </div>
 
           {/* SIDEBAR */}

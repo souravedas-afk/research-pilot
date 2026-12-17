@@ -20,6 +20,7 @@ type Paper = {
   doi: string | null;
   url: string;
   journal: string;
+    pdfUrl?: string | null;
   topics: string[];
   citationCount: number;
   isOpenAccess: boolean;
@@ -31,7 +32,7 @@ const navigation = [
   { label: "Discover", icon: Compass, href: "/discover" },
   { label: "My Library", icon: Library, href: "/library" },
   { label: "AI Research Studio", icon: Sparkles, href: "/assistant" },
-  { label: "Knowledge Graph", icon: Network, href: "/citations" },
+  { label: "Citation Network", icon: Network, href: "/citations" },
   { label: "Compare Papers", icon: GitCompareArrows, href: "/compare" },
   { label: "Feasibility Lab", icon: FlaskConical, href: "/feasibility" },
   { label: "Team", icon: Users, href: "/workspace" },
@@ -91,7 +92,7 @@ export default function DiscoverPage() {
         search: searchTerm,
         "per-page": "15",
         page: String(pageNumber),
-        select: "id,doi,title,publication_year,authorships,abstract_inverted_index,primary_location,locations,biblio,cited_by_count,open_access,type",
+        select: "id,doi,title,publication_year,authorships,abstract_inverted_index,primary_location,best_oa_location,locations,biblio,cited_by_count,open_access,type",
       });
 
       if (year !== "all") {
@@ -127,8 +128,15 @@ export default function DiscoverPage() {
   year: item.publication_year || null,
   abstract: reconstructAbstract(item.abstract_inverted_index),
   doi: item.doi || null,
-  url: item.doi || item.id,
-  journal,
+url: item.doi || item.id,
+
+pdfUrl:
+  item.best_oa_location?.pdf_url ||
+  item.primary_location?.pdf_url ||
+  item.locations?.find((location: any) => location?.pdf_url)?.pdf_url ||
+  null,
+
+journal,
   topics: [],
   citationCount: item.cited_by_count ?? 0,
   isOpenAccess: item.open_access?.is_oa ?? false,
